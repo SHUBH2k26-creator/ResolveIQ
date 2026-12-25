@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="ResolveIQ logo">
+  <rect width="48" height="48" rx="11" fill="#3498db"/>
+  <path d="M9 13h30v7a4 4 0 0 0 0 8v7H9v-7a4 4 0 0 0 0-8z" fill="#fff"/>
+  <path d="M17 24l5 5 10-10" fill="none" stroke="#2c3e50" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block content %}
+<h1>Ticket #{{ ticket.id }}: {{ ticket.subject }}</h1>
+
+<div class="ticket-info">
+    <div class="info-row">
+        <strong>Client:</strong> {{ ticket.client.name if ticket.client else 'N/A' }}
+    </div>
+    <div class="info-row">
+        <strong>Status:</strong> <span class="status-badge {{ ticket.status|lower|replace(' ', '-') }}">{{ ticket.status }}</span>
+    </div>
+    <div class="info-row">
+        <strong>Priority:</strong> <span class="priority-badge {{ ticket.priority|lower }}">{{ ticket.priority }}</span>
+    </div>
+    <div class="info-row">
+        <strong>Category:</strong> {{ ticket.category or 'Unclassified' }}
+    </div>
+    <div class="info-row">
+        <strong>Urgency:</strong> {{ ticket.urgency or 'N/A' }}
+    </div>
+    <div class="info-row">
+        <strong>Assigned To:</strong> {{ ticket.assigned_tech.name if ticket.assigned_tech else 'Unassigned' }}
+    </div>
+    <div class="info-row">
+        <strong>Created:</strong> {{ ticket.created_at.strftime('%m/%d/%Y %I:%M %p') }}
+    </div>
+</div>
+
+<div class="ticket-description">
+    <h3>Description</h3>
+    <p>{{ ticket.description }}</p>
+</div>
+
+{% if ticket.ai_summary %}
+<div class="ai-summary">
+    <h3>AI Summary</h3>
+    <p>{{ ticket.ai_summary }}</p>
+</div>
+{% endif %}
+
+{% if known_issue %}
+<div class="known-issue">
+    <h3>Known Issue Match</h3>
+    <p><strong>{{ known_issue.title }}</strong></p>
+    <p>{{ known_issue.description }}</p>
+    {% if known_issue.suggested_fix %}
+    <div class="fix-suggestion">
+        <h4>Suggested Fix</h4>
+        <p>{{ known_issue.suggested_fix }}</p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- status update -->
+<div class="admin-actions">
+    <h3>Update Status</h3>
+    <form method="POST" action="{{ url_for('tickets.update_status', ticket_id=ticket.id) }}" style="display: flex; gap: 10px;">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="status">
+            <option value="Pending" {% if ticket.status == 'Pending' %}selected{% endif %}>Pending</option>
+            <option value="New" {% if ticket.status == 'New' %}selected{% endif %}>New</option>
+            <option value="Assigned" {% if ticket.status == 'Assigned' %}selected{% endif %}>Assigned</option>
+            <option value="In Progress" {% if ticket.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+            <option value="Waiting on Client" {% if ticket.status == 'Waiting on Client' %}selected{% endif %}>Waiting on Client</option>
+            <option value="Escalated" {% if ticket.status == 'Escalated' %}selected{% endif %}>Escalated</option>
+            <option value="Resolved" {% if ticket.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+        </select>
+        <button type="submit" class="btn">Update</button>
+    </form>
+</div>
+
+{% if current_user.role == 'admin' %}
+<div class="admin-actions">
+    <h3>Reassign Ticket</h3>
+    <form method="POST" action="{{ url_for('admin.assign_ticket', ticket_id=ticket.id) }}" onsubmit="return confirmReassign(this)">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="technician_id">Assign To</label>
+            <select id="technician_id" name="technician_id">
+                {% for tech in technicians %}
+                <option value="{{ tech.id }}" data-name="{{ tech.name }}" {% if ticket.assigned_tech_id == tech.id %}selected{% endif %}>{{ tech.name }} ({{ tech_open_counts[tech.id] }} open) - {{ tech_availability[tech.id]|replace('_', ' ')|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="reason">Reason for reassignment (optional)</label>
+            <input type="text" id="reason" name="reason" placeholder="e.g. workload balancing, skill match">
+        </div>
+        <button type="submit" class="btn">Reassign</button>
+    </form>
+</div>
+<script>
+    function confirmReassign(form) {
+        var oldTech = "{{ ticket.assigned_tech.name if ticket.assigned_tech else 'Unassigned' }}";
+        var select = form.technician_id;
+        var newTech = select.options[select.selectedIndex].dataset.name;
+        return confirm('Reassign this ticket from ' + oldTech + ' to ' + newTech + '?\n\nAre you sure?');
+    }
+</script>
+{% endif %}
+
+<!-- notes section -->
+<div class="ticket-notes">
+    <h3>Notes</h3>
+    {% for note in ticket.notes %}
+    <div class="note">
+        <strong>{{ note.author.name }}</strong> - {{ note.created_at.strftime('%m/%d/%Y %I:%M %p') }}
+        <p>{{ note.content }}</p>
+    </div>
+    {% endfor %}
+
+    <form method="POST" action="{{ url_for('tickets.add_note', ticket_id=ticket.id) }}" style="margin-top: 15px;">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="content">Add a Note</label>
+            <textarea id="content" name="content" rows="3" required></textarea>
+        </div>
+        <button type="submit" class="btn">Add Note</button>
+    </form>
+</div>
+
+{% if assignment_logs %}
+<div class="ticket-notes">
+    <h3>Reassignment History</h3>
+    <table class="ticket-table">
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Reassigned By</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in assignment_logs %}
+            <tr>
+                <td>{{ log.timestamp.strftime('%m/%d/%Y %I:%M %p') }}</td>
+                <td>{{ tech_names.get(log.old_tech_id, 'Unassigned') }}</td>
+                <td>{{ tech_names.get(log.new_tech_id, 'Unassigned') }}</td>
+                <td>{{ log.assigned_by }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

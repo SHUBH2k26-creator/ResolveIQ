@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResolveIQ - {% block title %}Dashboard{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <nav class="navbar">
+        <div class="nav-brand">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="32" height="32">
+            <span>Resolve<b>IQ</b></span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+            <a href="{{ url_for('tickets.list_tickets') }}">Tickets</a>
+            <a href="{{ url_for('tickets.new_ticket') }}">New Ticket</a>
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('technicians.list_technicians') }}">Technicians</a>
+            <a href="{{ url_for('known_issues.list_known_issues') }}">Known Issues</a>
+            <a href="{{ url_for('reports.index') }}">Reports</a>
+            {% endif %}
+            <div class="notif-bell">
+                <a href="#" onclick="toggleNotifDropdown(event)" class="bell-link">
+                    &#128276;
+                    {% if unread_count > 0 %}
+                    <span class="notif-badge">{{ unread_count }}</span>
+                    {% endif %}
+                </a>
+                <div id="notif-dropdown" class="notif-dropdown">
+                    <div class="notif-dropdown-header">Notifications</div>
+                    {% if recent_notifications %}
+                    {% for notif in recent_notifications %}
+                    <form method="POST" action="{{ url_for('notifications.mark_read', notif_id=notif.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="notif-dropdown-item">
+                            <div class="notif-message">{{ notif.message }}</div>
+                            <div class="notif-time">{{ notif.created_at.strftime('%m/%d/%Y %I:%M %p') }}</div>
+                        </button>
+                    </form>
+                    {% endfor %}
+                    <form method="POST" action="{{ url_for('notifications.mark_all_read') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="notif-mark-all">Mark all as read</button>
+                    </form>
+                    {% else %}
+                    <div class="notif-empty">No new notifications</div>
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{{ url_for('auth.profile') }}">{{ current_user.name }}</a>
+            <a href="{{ url_for('auth.logout') }}">Logout</a>
+        </div>
+    </nav>
+    <script>
+        function toggleNotifDropdown(e) {
+            e.preventDefault();
+            var dd = document.getElementById('notif-dropdown');
+            dd.classList.toggle('open');
+        }
+        document.addEventListener('click', function(e) {
+            var bell = document.querySelector('.notif-bell');
+            if (bell && !bell.contains(e.target)) {
+                document.getElementById('notif-dropdown').classList.remove('open');
+            }
+        });
+    </script>
+    {% endif %}
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer class="site-footer">
+        ResolveIQ - AI-Powered Ticket Classification &amp; Resolution System<br>
+        CPSC 49200 Capstone Project &copy; {{ current_year }}
+    </footer>
+
+    <script>
+        // auto dismiss flash messages after 5 seconds
+        setTimeout(function() {
+            var alerts = document.querySelectorAll('.alert:not(.alert-warning)');
+            alerts.forEach(function(a) {
+                a.classList.add('fade-out');
+                setTimeout(function() { a.remove(); }, 500);
+            });
+        }, 5000);
+    </script>
+</body>
+</html>
